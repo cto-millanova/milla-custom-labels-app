@@ -6,8 +6,7 @@ const productUpdatedOpts = {
 }
 
 const getProductsOpts = {
-  handler: getProducts,
-  cors: false,
+  handler: getProducts
 }
 
 const getProductInventoryOpts = {

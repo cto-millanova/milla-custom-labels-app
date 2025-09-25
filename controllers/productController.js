@@ -69,7 +69,6 @@ export const getProducts = async (req, reply) => {
 };
 
 export const getProductInventory = async (req, reply) => {
-  //handle - boudoir-misty-rose-silk-slip-dress
   const cacheKey = `inventory:product:${req.query.handle}`;
   try {
     const variantInventories = await getOrSetCache(
