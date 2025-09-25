@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import dotenv from 'dotenv';
 import productsRouter from "./routes/productsRouter.js";
+import cors from "@fastify/cors";
 
 dotenv.config();
 
@@ -15,6 +16,10 @@ const fastify = Fastify({
       },
     },
   },
+});
+
+await fastify.register(cors, {
+  origin: [`https://${process.env.SHOPIFY_STORE_DOMAIN}`], // or specify ['http://localhost:3000']
 });
 
 fastify.register(productsRouter, { prefix: 'api/' });
