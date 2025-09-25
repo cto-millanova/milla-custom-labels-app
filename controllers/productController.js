@@ -5,6 +5,7 @@ import fetchAllProducts from "../helpers/getAllProducts.js";
 import { getLabelZeroValue } from "../utils/getLabelZeroValue.js";
 import { getLabelOneValue } from "../utils/getLabelOneValue.js";
 import { getVariantInventories } from "../helpers/getVariantInventories.js";
+import { getOrSetCache } from "../utils/cache.js";
 
 
 export const productUpdated = async (req, reply) => {
@@ -69,24 +70,33 @@ export const getProducts = async (req, reply) => {
 
 export const getProductInventory = async (req, reply) => {
   //handle - boudoir-misty-rose-silk-slip-dress
+  const cacheKey = `inventory:product:${req.query.handle}`;
   try {
-    const response = await admin.request(getProductByHandle, {
-      variables: { handle: req.query.handle }
-    });
+    const variantInventories = await getOrSetCache(
+      cacheKey,
+      300,
+      async () => {
+        const response = await admin.request(getProductByHandle, {
+          variables: { handle: req.query.handle }
+        });
+    
+        const product = response?.data?.productByHandle;
+        if (!product) {
+          req.log.warn(`No product found for handle: ${req.query.handle}`);
+          return reply.status(404).send({ error: 'Product not found' });
+        }
+    
+        const inventories = getVariantInventories(product.variants.nodes);
+        if(!inventories) {
+          req.log.warn(`No availalbe variant inventory found for handle: ${req.query.handle}`);
+          return reply.status(404).send({ error: 'No availalbe variant inventory' });
+        }
 
-    const product = response?.data?.productByHandle;
-    if (!product) {
-      req.log.warn(`No product found for handle: ${req.query.handle}`);
-      return reply.status(404).send({ error: 'Product not found' });
-    }
+        return inventories;
+      }
+    )
 
-    const variantInventories = getVariantInventories(product.variants.nodes);
-    if(!variantInventories) {
-      req.log.warn(`No availalbe variant inventory found for handle: ${req.query.handle}`);
-      return reply.status(404).send({ error: 'No availalbe variant inventory' });
-    }
-
-    req.log.info(`Received inventory for ${product.title}`);
+    req.log.info(`Received inventory for ${req.query.handle}`);
 
     return reply
       .header('Content-Type', 'application/json')
