@@ -1,8 +1,11 @@
 import admin from "../shopify.js";
 import { variantLabelEditMutation } from "../api/mutations/variantLabelEditMutation.js";
+import { getProductByHandle } from "../api/queries/getProductByHandle.js";
 import fetchAllProducts from "../helpers/getAllProducts.js";
 import { getLabelZeroValue } from "../utils/getLabelZeroValue.js";
 import { getLabelOneValue } from "../utils/getLabelOneValue.js";
+import { getVariantInventories } from "../helpers/getVariantInventories.js";
+import { getOrSetCache } from "../utils/cache.js";
 
 
 export const productUpdated = async (req, reply) => {
@@ -62,5 +65,44 @@ export const getProducts = async (req, reply) => {
   } catch (error) {
     req.log.error(error, 'Failed to fetch products');
     reply.status(500).send({ error: 'Failed to fetch products' });
+  }
+};
+
+export const getProductInventory = async (req, reply) => {
+  const cacheKey = `inventory:product:${req.query.handle}`;
+  try {
+    const variantInventories = await getOrSetCache(
+      cacheKey,
+      300,
+      async () => {
+        const response = await admin.request(getProductByHandle, {
+          variables: { handle: req.query.handle }
+        });
+    
+        const product = response?.data?.productByHandle;
+        if (!product) {
+          req.log.warn(`No product found for handle: ${req.query.handle}`);
+          return reply.status(404).send({ error: 'Product not found' });
+        }
+    
+        const inventories = getVariantInventories(product.variants.nodes);
+        if(!inventories) {
+          req.log.warn(`No availalbe variant inventory found for handle: ${req.query.handle}`);
+          return reply.status(404).send({ error: 'No availalbe variant inventory' });
+        }
+
+        return inventories;
+      }
+    )
+
+    req.log.info(`Received inventory for ${req.query.handle}`);
+
+    return reply
+      .header('Content-Type', 'application/json')
+      .status(200)
+      .send(variantInventories);
+  } catch (error) {
+    req.log.error(error, 'Failed to fetch product inventory');
+    return reply.status(500).send({ error: 'Failed to fetch product inventory' });
   }
 };
